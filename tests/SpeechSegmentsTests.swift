@@ -38,6 +38,18 @@ struct SpeechSegmentsTests {
         let settled = speaking.append(samples(frames: 24, value: 0))
         precondition(settled.count == 1 && settled[0].isFinal && settled[0].phrase == firstPreview[0].phrase)
 
+        var quiet = SpeechSegments()
+        precondition(quiet.append(samples(frames: 75, value: 13)).isEmpty)
+        let quietUpdates = quiet.append(samples(frames: 65, value: 80) + samples(frames: 24, value: 13))
+        precondition(quietUpdates.contains(where: { !$0.isFinal }) && quietUpdates.contains(where: \.isFinal),
+                     "Quiet speech above the room noise needs both a draft and a final caption")
+
+        var short = SpeechSegments()
+        let brief = short.append(samples(frames: 8, value: 900) + samples(frames: 24, value: 0))
+        precondition(brief.count == 1 && brief[0].isFinal, "Keep short spoken responses")
+        let click = short.append(samples(frames: 3, value: 900) + samples(frames: 24, value: 0))
+        precondition(click.isEmpty, "Discard very short transients")
+
         var beforePause = SpeechSegments()
         let untilPause = samples(frames: 269, value: 1200) + samples(frames: 15, value: 0)
         let first = beforePause.append(untilPause).filter(\.isFinal)

@@ -56,10 +56,12 @@ print(f"Offline app test passed with {len(finals)} final captions and first live
 PY
 
 say -v Kyoko -o "$testdir/japanese-first.aiff" 'ファイルを開いて、PDFとして書き出してください。'
-say -v Kyoko -o "$testdir/japanese-second.aiff" '質問があれば、教えてください。'
-ffmpeg -v error -i "$testdir/japanese-first.aiff" -i "$testdir/japanese-second.aiff" \
+say -v Kyoko -o "$testdir/japanese-second.aiff" '質問があれば教えてください。'
+say -v Kyoko -r 185 -o "$testdir/japanese-short.aiff" 'はい。'
+ffmpeg -v error -i "$testdir/japanese-first.aiff" -i "$testdir/japanese-second.aiff" -i "$testdir/japanese-short.aiff" \
     -f lavfi -t 0.8 -i anullsrc=r=22050:cl=mono \
-    -filter_complex '[0:a][2:a][1:a][2:a]concat=n=4:v=0:a=1[a]' -map '[a]' "$testdir/japanese.wav"
+    -filter_complex '[0:a][3:a][1:a][3:a]concat=n=4:v=0:a=1,volume=-27dB[quiet];[quiet][2:a][3:a]concat=n=3:v=0:a=1,pan=stereo|FL=c0|FR=c0[a]' \
+    -map '[a]' -ar 48000 "$testdir/japanese.wav"
 verification=(--verify-audio "$testdir/japanese.wav" --verify-direction ja-ko --verify-live --verify-open-settings)
 if [[ "${1:-}" == '--hy-mt2' ]]; then verification+=(--verify-hy-mt2); fi
 sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
@@ -67,16 +69,30 @@ sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
 
 "$python" - "$testdir/japanese.jsonl" <<'PY'
 import json
+import re
 import sys
 from pathlib import Path
 
 rows = [json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines() if line.startswith("{")]
 finals = [row for row in rows if row["final"]]
-assert len(finals) >= 2, rows
-assert "PDF" in finals[0]["translation"] and "질문" in finals[-1]["translation"], finals
+assert len(finals) >= 3, rows
+assert "PDF" in finals[0]["translation"] and "질문" in finals[-2]["translation"], finals
+assert "はい" in finals[-1]["source"] and re.search(r"[가-힣]", finals[-1]["translation"]), finals
 assert all(1 <= len(row["displayed_captions"]) <= 2 and row["displayed_captions"][-1] == row["translation"]
            for row in rows), rows
 assert finals[-1]["displayed_captions"] == [row["translation"] for row in finals[-2:]], finals
 assert any(not row["final"] for row in rows), rows
-print("Japanese-to-Korean live captions replaced examples with Settings open and respected the two-caption limit.")
+print("Quiet Japanese audio and a short reply produced Korean captions and respected the two-caption limit.")
 PY
+
+ffmpeg -v error -f lavfi -i 'anoisesrc=color=pink:amplitude=0.010:duration=7.5:sample_rate=48000:seed=316' \
+    "$testdir/background.wav"
+noise_status=0
+sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
+    '.build/수업 자막.app/Contents/MacOS/ClassroomCaptions' --verify-audio "$testdir/background.wav" --verify-direction ja-ko --verify-live \
+    > "$testdir/background.jsonl" 2> "$testdir/background.error" || noise_status=$?
+if [[ "$noise_status" != 1 || -s "$testdir/background.jsonl" || -s "$testdir/background.error" ]]; then
+    cat "$testdir/background.jsonl" "$testdir/background.error" >&2
+    exit 1
+fi
+printf 'Steady background noise produced no captions.\n'

@@ -248,7 +248,7 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 } else if case .app(let bundleID, _) = source {
                     let audio = ProcessAudioInput(appID: bundleID)
                     appAudio = audio
-                    try audio.start(onSegment: { [weak self] segment in
+                    audio.start(onSegment: { [weak self] segment in
                         DispatchQueue.main.async { self?.enqueue(segment, id: id) }
                     }, onState: { [weak self] connection in
                         guard let self, self.runID == id else { return }
@@ -423,7 +423,7 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             else if skipped { status = tr("듣는 중 · 일부 자막 건너뜀") }
             else if preview != nil { status = tr("듣는 중 · 중간 자막") }
             else { status = tr(provider == .offline ? "듣는 중" : "듣는 중 · Google") }
-            if latest.isEmpty && preview == nil { display = direction.target.waiting }
+            if latest.isEmpty && preview == nil { display = appAudioWaiting ? status : direction.target.waiting }
         case .problem(let message):
             status = tr(message)
             display = status

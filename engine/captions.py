@@ -238,6 +238,17 @@ class CaptionEngine:
         text = " ".join(valid).strip()
         return normalize_terms(text) if self.source_language == "ko" else text
 
+    def has_speech_envelope(self, audio):
+        frame_size = SAMPLE_RATE // 50
+        frame_count = audio.size // frame_size
+        if not frame_count:
+            return False
+        frames = audio[:frame_count * frame_size].reshape(frame_count, frame_size)
+        power = self.np.mean(frames * frames, axis=1)
+        background, voiced = self.np.percentile(power, (20, 90))
+        # The input gate can admit a steady fan or hiss. Speech has distinct peaks above its background.
+        return voiced > 3 * background
+
     def translate(self, source):
         prepared = normalize_dimensions(source)
         fallback = False
@@ -272,7 +283,7 @@ class CaptionEngine:
 
         audio = self.np.frombuffer(pcm, dtype="<i2").astype(self.np.float32) / 32768
         start = time.perf_counter()
-        source = self.transcribe(audio, preview=not is_final)
+        source = self.transcribe(audio, preview=not is_final) if self.has_speech_envelope(audio) else ""
         transcribed = time.perf_counter()
         translated, fallback = "", False
         self.translation_model = "m2m100"

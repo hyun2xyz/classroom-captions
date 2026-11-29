@@ -2,8 +2,10 @@ import base64
 import unittest
 from http.client import IncompleteRead
 from threading import Event
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
+
+import numpy as np
 
 from engine import captions
 
@@ -11,11 +13,28 @@ from engine import captions
 class TranslationTests(unittest.TestCase):
     def google_engine(self, provider="gemini"):
         engine = captions.CaptionEngine.__new__(captions.CaptionEngine)
+        engine.np = np
         engine.provider, engine.key = provider, "test-key"
         engine.source_language, engine.target_language = "ko", "ja"
         engine.hy, engine.local_fallback = None, False
         engine.translation = Mock(translate=Mock(return_value="授業を始めます。"))
         return engine
+
+    @staticmethod
+    def speech_audio():
+        samples = np.tile(np.repeat(np.array([18, 100, 71, 115, 32], dtype="<i2"), 320), 4)
+        return base64.b64encode(samples.tobytes()).decode()
+
+    def test_background_without_speech_is_not_transcribed(self):
+        engine = self.google_engine("offline")
+        engine.transcribe = Mock()
+        noise = np.random.default_rng(42).normal(0, 90, size=16_000).astype("<i2")
+        audio = base64.b64encode(noise.tobytes()).decode()
+        for final in (False, True):
+            result = engine.caption(audio, is_final=final)
+            self.assertEqual(result["source"], "")
+            self.assertEqual(result["translation"], "")
+        engine.transcribe.assert_not_called()
 
     def test_design_names_and_recognition_confusion(self):
         text = "인디자인에서 본문 탈락 스타일을 만들고 애프터 이펙트에서 출력합니다."
@@ -53,9 +72,8 @@ class TranslationTests(unittest.TestCase):
     def test_only_finished_recognition_is_sent_to_google(self, translate):
         translate.return_value = "授業を始めます。"
         engine = self.google_engine()
-        engine.np = MagicMock()
         engine.transcribe = Mock(return_value="수업을 시작합니다.")
-        audio = base64.b64encode(bytes(640)).decode()
+        audio = self.speech_audio()
         preview = engine.caption(audio, is_final=False)
         self.assertEqual(preview["translation"], "授業を始めます。")
         self.assertEqual(preview["provider"], "offline")
@@ -68,20 +86,18 @@ class TranslationTests(unittest.TestCase):
 
     def test_preview_with_incomplete_dimension_waits_for_second_measurement(self):
         engine = self.google_engine("offline")
-        engine.np = MagicMock()
         engine.transcribe = Mock(return_value="문서 크기는 210mm 곱하기")
-        audio = base64.b64encode(bytes(640)).decode()
+        audio = self.speech_audio()
         result = engine.caption(audio, is_final=False)
         self.assertEqual(result["translation"], "")
         engine.translation.translate.assert_not_called()
 
     def test_hy_mt2_is_used_for_final_captions_and_falls_back_on_failure(self):
         engine = self.google_engine("offline")
-        engine.np = MagicMock()
         engine.transcribe = Mock(return_value="수업을 시작합니다.")
         hy = Mock(translate=Mock(side_effect=["授業を始めましょう。", RuntimeError("model unavailable")]))
         engine.hy = hy
-        audio = base64.b64encode(bytes(640)).decode()
+        audio = self.speech_audio()
 
         preview = engine.caption(audio, is_final=False)
         self.assertEqual(preview["translation_model"], "m2m100")

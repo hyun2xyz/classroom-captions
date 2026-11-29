@@ -30,8 +30,9 @@ final class ProcessAudioInput {
     }
 
     private let appID: String
-    private let queue = DispatchQueue(label: "classroom-captions.app-audio", qos: .userInitiated)
-    private var timer: Timer?
+    private let controlQueue = DispatchQueue(label: "classroom-captions.app-audio-control", qos: .userInitiated)
+    private let audioQueue = DispatchQueue(label: "classroom-captions.app-audio", qos: .userInitiated)
+    private var timer: DispatchSourceTimer?
     private var activeProcesses: [AudioObjectID] = []
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
@@ -41,12 +42,24 @@ final class ProcessAudioInput {
     init(appID: String) { self.appID = appID }
 
     func start(onSegment: @escaping (CaptionAudio) -> Void, onState: @escaping (State) -> Void,
-               onError: @escaping (Error) -> Void) throws {
-        try refresh(onSegment: onSegment, onState: onState)
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            do { try self.refresh(onSegment: onSegment, onState: onState) }
-            catch { self.stop(); onError(error) }
+               onError: @escaping (Error) -> Void) {
+        controlQueue.async { [self] in
+            // Core Audio can wait for a system permission prompt or an audio device.
+            let timer = DispatchSource.makeTimerSource(queue: controlQueue)
+            timer.schedule(deadline: .now(), repeating: .seconds(1))
+            timer.setEventHandler { [weak self] in
+                guard let self else { return }
+                do {
+                    try self.refresh(onSegment: onSegment) { state in
+                        DispatchQueue.main.async { onState(state) }
+                    }
+                } catch {
+                    self.close()
+                    DispatchQueue.main.async { onError(error) }
+                }
+            }
+            self.timer = timer
+            timer.resume()
         }
     }
 
@@ -124,7 +137,7 @@ final class ProcessAudioInput {
             ]]
         ]
         try check(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &device), "device")
-        try check(AudioDeviceCreateIOProcIDWithBlock(&callback, device, queue) { _, input, _, _, _ in
+        try check(AudioDeviceCreateIOProcIDWithBlock(&callback, device, audioQueue) { _, input, _, _, _ in
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
             for segment in converter.consume(buffer) { onSegment(segment) }
         }, "callback")
@@ -153,11 +166,13 @@ final class ProcessAudioInput {
         activeProcesses = []
     }
 
-    func stop() {
-        timer?.invalidate()
+    private func close() {
+        timer?.cancel()
         timer = nil
         closeTap()
     }
 
-    deinit { stop() }
+    func stop() { controlQueue.async { [self] in close() } }
+
+    deinit { close() }
 }

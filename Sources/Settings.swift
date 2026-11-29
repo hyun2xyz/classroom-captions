@@ -538,7 +538,8 @@ final class CaptionHistoryWindow: NSWindowController {
 
 private extension NSBox {
     static func horizontalDivider() -> NSBox {
-        let box = NSBox()
+        // NSBox lays out a titled content view before its type is set to separator.
+        let box = NSBox(frame: NSRect(x: 0, y: 0, width: 24, height: 24))
         box.boxType = .separator
         return box
     }

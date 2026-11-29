@@ -38,6 +38,7 @@ struct CaptionQueue {
 struct SpeechSegments {
     static let sampleRate = 16_000
     private let samplesPerFrame = 320
+    private let minimumSpeechRMS: Float = 0.0012
     private let preRollFrames = 10
     private let overlapFrames = 8
     private let durationLimit = 330
@@ -46,7 +47,7 @@ struct SpeechSegments {
     private var leftover: [Int16] = []
     private var preRoll: [[Int16]] = []
     private var utterance: [Int16] = []
-    private var noiseFloor: Float = 0.0015
+    private var noiseFloor: Float = 0.0004
     private var onset = 0
     private var voiced = 0
     private var silent = 0
@@ -73,7 +74,7 @@ struct SpeechSegments {
             return sum + scaled * scaled
         }
         let rms = sqrt(energy / Float(samplesPerFrame))
-        let isSpeech = rms > max(0.005, noiseFloor * (utterance.isEmpty ? 3.0 : 1.8))
+        let isSpeech = rms > max(minimumSpeechRMS, noiseFloor * (utterance.isEmpty ? 3.0 : 1.8))
 
         if utterance.isEmpty {
             if !isSpeech { noiseFloor = 0.98 * noiseFloor + 0.02 * rms }
@@ -105,7 +106,8 @@ struct SpeechSegments {
         // Retain a little trailing audio for the consonant at the end of a phrase.
         let trimmedFrames = max(0, silent - overlapFrames)
         let segment = utterance.prefix(utterance.count - trimmedFrames * samplesPerFrame)
-        let finished = voiced >= (continuing ? 7 : 14)
+        // A short response such as “はい” can have fewer than 200 ms of voiced frames.
+        let finished = voiced >= (continuing ? 7 : 8)
             ? CaptionAudio(phrase: phrase, audio: segment.withUnsafeBytes { Data($0) }, isFinal: true)
             : nil
         if atLimit && !endedAtPause {
