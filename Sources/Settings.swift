@@ -163,7 +163,7 @@ final class CaptionSettingsWindow: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 274),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: window)
-        window.title = tr("수업 자막 설정")
+        window.title = tr("한/영 설정")
         window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = NSColor(srgbRed: 0.94, green: 0.94, blue: 0.93, alpha: 1)
         window.titlebarAppearsTransparent = true
@@ -527,7 +527,7 @@ final class CaptionHistoryWindow: NSWindowController {
         guard let window, !content.isEmpty else { return }
         let text = content
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = tr("수업 자막") + ".txt"
+        panel.nameFieldStringValue = "han young.txt"
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             do { try text.write(to: url, atomically: true, encoding: .utf8) }

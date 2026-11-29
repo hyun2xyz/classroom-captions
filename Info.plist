@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>ClassroomCaptions</string>
+    <string>HanYoung</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.hyun2xyz.classroom-captions</string>
     <key>CFBundleName</key>
-    <string>수업 자막</string>
+    <string>han young</string>
     <key>CFBundleDisplayName</key>
-    <string>수업 자막</string>
+    <string>한/영</string>
     <key>CFBundleShortVersionString</key>
     <string>0.9.5</string>
     <key>CFBundleVersion</key>

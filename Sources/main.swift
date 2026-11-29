@@ -66,7 +66,7 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-        statusItem.button?.setAccessibilityLabel(tr("수업 자막"))
+        statusItem.button?.setAccessibilityLabel(tr("한/영"))
         if verifyPath != nil {
             direction = verificationDirection
             offlineEngine = CommandLine.arguments.contains("--verify-hy-mt2") ? .hyMT2 : .m2m100
@@ -124,11 +124,11 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func configureAppMenu() {
         let appMenu = NSMenu()
         let rootItem = NSMenuItem()
-        let commands = NSMenu(title: tr("수업 자막"))
+        let commands = NSMenu(title: tr("한/영"))
         let settingsCommand = item("설정…", #selector(showSettings))
         settingsCommand.keyEquivalent = ","
         commands.addItem(settingsCommand)
-        let quitCommand = item("수업 자막 종료", #selector(quit))
+        let quitCommand = item("한/영 종료", #selector(quit))
         quitCommand.keyEquivalent = "q"
         commands.addItem(quitCommand)
         rootItem.submenu = commands
@@ -437,7 +437,7 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         overlay.render(caption: display, previous: past, samples: samples)
         statusItem.button?.image = NSImage(systemSymbolName: "captions.bubble" + (state.active ? ".fill" : ""),
-                                           accessibilityDescription: tr("수업 자막"))
+                                           accessibilityDescription: tr("한/영"))
         statusItem.button?.toolTip = status
     }
 
@@ -501,7 +501,7 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         modeItem.submenu = modes
         menu.addItem(modeItem)
         menu.addItem(.separator())
-        menu.addItem(item("수업 자막 종료", #selector(quit)))
+        menu.addItem(item("한/영 종료", #selector(quit)))
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -553,8 +553,8 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard CaptionInterface.selectedLanguage != language else { return }
         CaptionInterface.select(language)
         configureAppMenu()
-        overlay.window.title = tr("수업 자막")
-        statusItem.button?.setAccessibilityLabel(tr("수업 자막"))
+        overlay.window.title = tr("한/영")
+        statusItem.button?.setAccessibilityLabel(tr("한/영"))
         historyWindow?.refreshLanguage()
         if let previous = settingsWindow, let frame = previous.window?.frame, previous.window?.isVisible == true {
             previous.onClose = nil

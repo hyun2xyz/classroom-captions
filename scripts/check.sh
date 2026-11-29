@@ -6,7 +6,8 @@ cd "$root"
 runtime="$HOME/Library/Application Support/Classroom Captions"
 python="$runtime/venv/bin/python"
 "$python" -m unittest discover -s tests
-scripts/build-app.sh
+app_bundle="$(scripts/build-app.sh)"
+app="$app_bundle/Contents/MacOS/HanYoung"
 
 testdir="$(mktemp -d "${TMPDIR:-/tmp}/classroom-captions.XXXXXX")"
 trap 'rm -rf "$testdir"' EXIT
@@ -25,7 +26,7 @@ ffmpeg -v error -i "$testdir/lesson.aiff" -i "$testdir/tools.aiff" -i "$testdir/
 verification=(--verify-audio "$testdir/lesson.wav" --verify-live)
 if [[ "${1:-}" == '--hy-mt2' ]]; then verification+=(--verify-hy-mt2); fi
 sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
-    '.build/수업 자막.app/Contents/MacOS/ClassroomCaptions' "${verification[@]}" \
+    "$app" "${verification[@]}" \
     | tee "$testdir/captions.jsonl"
 
 "$python" - "$testdir/captions.jsonl" "${1:-}" <<'PY'
@@ -65,7 +66,7 @@ ffmpeg -v error -i "$testdir/japanese-first.aiff" -i "$testdir/japanese-second.a
 verification=(--verify-audio "$testdir/japanese.wav" --verify-direction ja-ko --verify-live --verify-open-settings)
 if [[ "${1:-}" == '--hy-mt2' ]]; then verification+=(--verify-hy-mt2); fi
 sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
-    '.build/수업 자막.app/Contents/MacOS/ClassroomCaptions' "${verification[@]}" > "$testdir/japanese.jsonl"
+    "$app" "${verification[@]}" > "$testdir/japanese.jsonl"
 
 "$python" - "$testdir/japanese.jsonl" <<'PY'
 import json
@@ -89,7 +90,7 @@ ffmpeg -v error -f lavfi -i 'anoisesrc=color=pink:amplitude=0.010:duration=7.5:s
     "$testdir/background.wav"
 noise_status=0
 sandbox-exec -p '(version 1) (allow default) (deny network-outbound)' \
-    '.build/수업 자막.app/Contents/MacOS/ClassroomCaptions' --verify-audio "$testdir/background.wav" --verify-direction ja-ko --verify-live \
+    "$app" --verify-audio "$testdir/background.wav" --verify-direction ja-ko --verify-live \
     > "$testdir/background.jsonl" 2> "$testdir/background.error" || noise_status=$?
 if [[ "$noise_status" != 1 || -s "$testdir/background.jsonl" || -s "$testdir/background.error" ]]; then
     cat "$testdir/background.jsonl" "$testdir/background.error" >&2

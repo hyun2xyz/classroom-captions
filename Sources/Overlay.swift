@@ -171,7 +171,7 @@ final class Overlay: NSObject {
 
     override init() {
         super.init()
-        window.title = tr("수업 자막")
+        window.title = tr("한/영")
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "han young";
+"NSMicrophoneUsageDescription" = "Listen to the microphone and show live translated captions.";
+"NSAudioCaptureUsageDescription" = "Listen to the selected app and show live translated captions.";

@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     printf 'Usage: %s [--hy-mt2]\n' "${0##*/}"
-    printf 'Install Classroom Captions and its offline engine. Add --hy-mt2 for optional final-caption translation.\n'
+    printf 'Install han young and its offline engine. Add --hy-mt2 for optional final-caption translation.\n'
 }
 
 hy_mt2=false
@@ -25,7 +25,7 @@ fi
 
 macos_version="$(sw_vers -productVersion)"
 if [[ "${macos_version%%.*}" -lt 15 ]]; then
-    printf 'Classroom Captions requires macOS 15 or later.\n' >&2
+    printf 'han young requires macOS 15 or later.\n' >&2
     exit 1
 fi
 

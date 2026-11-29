@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "han young";
+"NSMicrophoneUsageDescription" = "マイクの音声を聞き取り、翻訳字幕をリアルタイムで表示します。";
+"NSAudioCaptureUsageDescription" = "選択したアプリの音声を聞き取り、翻訳字幕をリアルタイムで表示します。";

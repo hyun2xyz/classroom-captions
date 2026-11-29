@@ -114,7 +114,7 @@ final class ProcessAudioInput {
 
     private func openTap(processes: [AudioObjectID], onSegment: @escaping (CaptionAudio) -> Void) throws {
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
-        description.name = "Classroom Captions App Audio"
+        description.name = "han young App Audio"
         description.isPrivate = true
         description.muteBehavior = .unmuted
         try check(AudioHardwareCreateProcessTap(description, &tap), "tap")
@@ -127,7 +127,7 @@ final class ProcessAudioInput {
             throw CaptureError(stage: "format", status: kAudioHardwareUnsupportedOperationError)
         }
         let composition: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Classroom Captions App Audio",
+            kAudioAggregateDeviceNameKey: "han young App Audio",
             kAudioAggregateDeviceUIDKey: "io.github.hyun2xyz.classroom-captions.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceTapAutoStartKey: false,
@@ -137,6 +137,17 @@ final class ProcessAudioInput {
             ]]
         ]
         try check(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &device), "device")
+
+        // Initialize the aggregate device format before Core Audio requests its IO context.
+        var rateAddress = Self.address(kAudioDevicePropertyNominalSampleRate)
+        var rate = format.sampleRate
+        try check(AudioObjectSetPropertyData(device, &rateAddress, 0, nil,
+                                             UInt32(MemoryLayout<Float64>.size), &rate), "sample rate")
+        var framesAddress = Self.address(kAudioDevicePropertyBufferFrameSize)
+        var frames = UInt32((rate / 100).rounded())
+        try check(AudioObjectSetPropertyData(device, &framesAddress, 0, nil,
+                                             UInt32(MemoryLayout<UInt32>.size), &frames), "buffer size")
+
         try check(AudioDeviceCreateIOProcIDWithBlock(&callback, device, audioQueue) { _, input, _, _, _ in
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
             for segment in converter.consume(buffer) { onSegment(segment) }
