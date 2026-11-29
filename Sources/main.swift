@@ -224,7 +224,9 @@ final class CaptionsApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self, self.runID == id else { return }
                 self.fail("번역이 중단됐어요 · 마이크를 다시 켜세요")
             })
-            armTimeout(45, id: id, message: "엔진 준비에 실패했어요 · 마이크를 다시 켜세요")
+            // The optional model can take longer to load on its first launch.
+            let readyTimeout: TimeInterval = offlineEngine == .hyMT2 && CaptionWorker.hyMT2Available ? 120 : 45
+            armTimeout(readyTimeout, id: id, message: "엔진 준비에 실패했어요 · 마이크를 다시 켜세요")
         } catch {
             fail("오프라인 엔진을 설치한 뒤 다시 실행하세요")
         }
